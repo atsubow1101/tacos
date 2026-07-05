@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>タコス探検隊</title>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#FBF6EC" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="タコス探検隊" />
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --paper: #FBF6EC;
+    --paper-2: #F3ECDC;
+    --rojo: #C8102E;
+    --rojo-deep: #9A0C22;
+    --verde: #2E7D4F;
+    --verde-deep: #1F5B39;
+    --rosa: #E6217A;
+    --turquesa: #1C9E9E;
+    --amarillo: #F2B134;
+    --ink: #2B231A;
+    --stone: #8B7F6E;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--paper);
+    background-image: radial-gradient(circle, rgba(230,33,122,0.06) 1.5px, transparent 1.5px);
+    background-size: 18px 18px;
+    color: var(--ink);
+    font-family: 'Zen Maru Gothic', sans-serif;
+    min-height: 100vh;
+    padding: 0 16px 60px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; }
+
+  /* 装飾バンド（ジャンルごとに絵柄が変わる） */
+  .deco {
+    display: flex;
+    justify-content: center;
+    margin: 0 -16px 0;
+    overflow: hidden;
+    height: 32px;
+  }
+
+  /* メキシコ：パペル・ピカド風の三角旗 */
+  .deco-tacos span {
+    width: 0; height: 0;
+    border-left: 16px solid transparent;
+    border-right: 16px solid transparent;
+    border-top: 28px solid var(--rojo);
+    margin: 0 3px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 2px 1px rgba(43,35,26,0.18));
+  }
+  .deco-tacos span:nth-child(5n+1) { border-top-color: var(--rojo); }
+  .deco-tacos span:nth-child(5n+2) { border-top-color: #FFFFFF; }
+  .deco-tacos span:nth-child(5n+3) { border-top-color: var(--verde); }
+  .deco-tacos span:nth-child(5n+4) { border-top-color: var(--rosa); }
+  .deco-tacos span:nth-child(5n+5) { border-top-color: var(--amarillo); }
+
+  /* 日本：青海波（波柄） */
+  .deco-japan {
+    height: 26px;
+    background-image: radial-gradient(circle at 14px -8px, transparent 13px, var(--turquesa) 14px 15px, transparent 16px);
+    background-size: 28px 24px;
+    background-repeat: repeat-x;
+    background-position: center top;
+  }
+
+  /* インド：ペイズリー風の雫模様 */
+  .deco-india span {
+    width: 14px; height: 18px;
+    border-radius: 0 50% 50% 50%;
+    transform: rotate(45deg);
+    margin: 6px 5px 0;
+    flex-shrink: 0;
+  }
+  .deco-india span:nth-child(3n+1) { background: var(--amarillo); }
+  .deco-india span:nth-child(3n+2) { background: var(--rojo); }
+  .deco-india span:nth-child(3n+3) { background: var(--turquesa); }
+
+  /* 中国（ラーメン）：丼の縁にある雷紋（回紋）パターン */
+  .deco-china {
+    height: 26px;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><path d='M2 4 H10 V10 H16 V4 H22 M2 4 V16 H8 V20 H22 V16 H14 V10' fill='none' stroke='%23C41E24' stroke-width='2' stroke-linecap='square'/></svg>");
+    background-repeat: repeat-x;
+    background-position: center;
+  }
+
+  /* フランス：ビストロの日除け風ストライプ */
+  .deco-france {
+    height: 22px;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--turquesa) 0 18px,
+      #FFFFFF 18px 36px
+    );
+    border-bottom: 3px solid var(--amarillo);
+  }
+
+  /* イタリア：小さな三色旗 */
+  .deco-italy span {
+    width: 0; height: 0;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 24px solid var(--verde);
+    margin: 0 3px;
+    flex-shrink: 0;
+  }
+  .deco-italy span:nth-child(3n+1) { border-top-color: var(--verde); }
+  .deco-italy span:nth-child(3n+2) { border-top-color: #FFFFFF; }
+  .deco-italy span:nth-child(3n+3) { border-top-color: var(--rojo); }
+
+  /* 細ストライプ帯（ジャンルごとの装飾ライン） */
+  .trim { height: 8px; margin: 0 -16px 24px; }
+  .trim-tacos {
+    background: repeating-linear-gradient(
+      90deg,
+      var(--rosa) 0 14px,
+      var(--amarillo) 14px 22px,
+      var(--turquesa) 22px 36px,
+      var(--verde) 36px 44px,
+      var(--rojo) 44px 58px
+    );
+  }
+  .trim-japan {
+    height: 6px;
+    background:
+      linear-gradient(var(--turquesa), var(--turquesa)) top / 100% 2px no-repeat,
+      linear-gradient(var(--turquesa), var(--turquesa)) bottom / 100% 2px no-repeat;
+  }
+  .trim-india {
+    background: repeating-linear-gradient(
+      90deg,
+      var(--amarillo) 0 12px,
+      var(--rojo) 12px 20px,
+      var(--turquesa) 20px 32px
+    );
+  }
+  .trim-china {
+    height: 6px;
+    background:
+      linear-gradient(var(--rojo), var(--rojo)) top / 100% 2px no-repeat,
+      linear-gradient(var(--rojo), var(--rojo)) bottom / 100% 2px no-repeat;
+  }
+  .trim-france {
+    background: repeating-linear-gradient(
+      90deg,
+      var(--turquesa) 0 4px,
+      #FFFFFF 4px 8px
+    );
+  }
+  .trim-italy {
+    background: linear-gradient(
+      90deg,
+      var(--verde) 0 33%,
+      #FFFFFF 33% 66%,
+      var(--rojo) 66% 100%
+    );
+  }
+
+  header { text-align: center; margin-bottom: 22px; }
+  .eyebrow {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    color: var(--turquesa);
+    margin-bottom: 8px;
+    font-weight: 700;
+  }
+  h1 {
+    font-family: 'Yusei Magic', sans-serif;
+    font-size: clamp(30px, 9vw, 44px);
+    color: var(--rojo);
+    margin: 0 0 6px;
+    letter-spacing: 0.02em;
+    text-shadow: 2px 2px 0 var(--amarillo);
+  }
+  header p { color: var(--stone); font-size: 13px; margin: 0; line-height: 1.6; font-weight: 500; }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+    margin: 20px 0 18px;
+    flex-wrap: wrap;
+  }
+  select {
+    background: #FFFFFF;
+    color: var(--ink);
+    border: 2px solid var(--turquesa);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-family: 'Zen Maru Gothic', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  button#searchBtn {
+    background: var(--rojo);
+    color: #FFFFFF;
+    border: none;
+    border-radius: 999px;
+    padding: 11px 26px;
+    font-family: 'Yusei Magic', sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    box-shadow: 0 3px 0 var(--rojo-deep);
+  }
+  button#searchBtn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--rojo-deep); }
+  button#searchBtn:disabled { opacity: 0.5; cursor: default; }
+
+  #status {
+    text-align: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--verde-deep);
+    min-height: 18px;
+    margin-bottom: 14px;
+    font-weight: 700;
+  }
+
+  #map {
+    width: 100%;
+    height: 300px;
+    border-radius: 14px;
+    border: 4px solid var(--turquesa);
+    box-shadow: 0 0 0 2px var(--paper), 0 8px 18px rgba(43,35,26,0.18);
+    margin-bottom: 26px;
+  }
+  .leaflet-container { background: #EDE6D4; font-family: 'Zen Maru Gothic', sans-serif; }
+
+  #results { display: flex; flex-direction: column; gap: 14px; }
+
+  .ticket {
+    background: #FFFFFF;
+    color: var(--ink);
+    border-radius: 4px;
+    border-left: 5px solid var(--rosa);
+    padding: 14px 16px 12px;
+    position: relative;
+    box-shadow: 0 6px 14px rgba(43,35,26,0.14);
+    transform: rotate(var(--tilt, 0deg));
+  }
+  .ticket::before {
+    content: "";
+    position: absolute;
+    top: -7px;
+    left: 50%;
+    transform: translateX(-50%) rotate(-3deg);
+    width: 34px;
+    height: 14px;
+    background: var(--amarillo);
+    opacity: 0.9;
+    border-radius: 2px;
+  }
+  .ticket-name {
+    font-family: 'Yusei Magic', sans-serif;
+    font-size: 16px;
+    color: var(--rojo);
+    margin: 0 0 4px;
+    line-height: 1.3;
+  }
+  .ticket-meta {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--stone);
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .ticket-meta span:last-child {
+    background: var(--verde);
+    color: #fff;
+    padding: 1px 7px;
+    border-radius: 999px;
+  }
+  .ticket-addr { font-size: 12.5px; color: #5c5346; margin: 0 0 8px; line-height: 1.5; }
+  .ticket-links { display: flex; gap: 14px; }
+  .ticket a {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--turquesa);
+    text-decoration: none;
+    border-bottom: 1px dashed var(--turquesa);
+    font-weight: 700;
+  }
+  .ticket a.route-link {
+    color: var(--rojo);
+    border-bottom-color: var(--rojo);
+  }
+
+  #clearRouteBtn {
+    display: none;
+    margin: -14px auto 22px;
+    background: #FFFFFF;
+    border: 2px solid var(--rojo);
+    color: var(--rojo);
+    border-radius: 999px;
+    padding: 6px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  #clearRouteBtn.show { display: block; }
+
+  .empty, .error {
+    text-align: center;
+    font-size: 13px;
+    color: var(--stone);
+    padding: 30px 10px;
+    line-height: 1.8;
+  }
+  .error { color: var(--rojo-deep); font-weight: 600; }
+
+  .genre-picker {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 4px 2px 14px;
+    margin: 0 -4px;
+    scrollbar-width: none;
+  }
+  .genre-picker::-webkit-scrollbar { display: none; }
+  .genre-chip {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #FFFFFF;
+    border: 2px solid var(--turquesa);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 7px 14px 7px 10px;
+    font-family: 'Zen Maru Gothic', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .genre-chip .emoji { font-size: 16px; }
+  .genre-chip.active {
+    background: var(--rojo);
+    border-color: var(--rojo);
+    color: #FFFFFF;
+  }
+
+  footer {
+    text-align: center;
+    margin-top: 30px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10.5px;
+    color: var(--stone);
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="deco" id="decoBand"></div>
+  <div class="trim" id="trimBand"></div>
+  <header>
+    <div class="eyebrow" id="eyebrow">FOOD SCOUT — 現在地から探す</div>
+    <h1 id="pageTitle">🌮 タコス探検隊</h1>
+    <p id="pageDesc">現在地の周りにある、タコス専門店・タコスがメインのお店だけを探します。</p>
+  </header>
+
+  <div class="genre-picker" id="genrePicker"></div>
+
+  <div class="controls">
+    <select id="radius">
+      <option value="1000">1 km 圏内</option>
+      <option value="3000" selected>3 km 圏内</option>
+      <option value="5000">5 km 圏内</option>
+      <option value="10000">10 km 圏内</option>
+      <option value="30000">30 km 圏内</option>
+    </select>
+    <button id="searchBtn">探す</button>
+  </div>
+
+  <div id="status"></div>
+
+  <div id="map"></div>
+  <button id="clearRouteBtn">✕ ルート表示をやめる</button>
+
+  <div id="results"></div>
+
+  <footer>DATA: OpenStreetMap contributors / Overpass API</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+  const statusEl = document.getElementById("status");
+  const resultsEl = document.getElementById("results");
+  const searchBtn = document.getElementById("searchBtn");
+  const radiusSel = document.getElementById("radius");
+  const eyebrowEl = document.getElementById("eyebrow");
+  const titleEl = document.getElementById("pageTitle");
+  const descEl = document.getElementById("pageDesc");
+  const genrePickerEl = document.getElementById("genrePicker");
+
+  const GENRES = {
+    tacos: {
+      label: "タコス",
+      emoji: "🌮",
+      nameRegex: "タコス|[Tt]aco",
+      cuisineRegex: "mexican|taco",
+      theme: "tacos",
+    },
+    curry: {
+      label: "カレー",
+      emoji: "🍛",
+      nameRegex: "カレー|[Cc]urry",
+      cuisineRegex: "curry|indian",
+      theme: "india",
+    },
+    soba: {
+      label: "そば",
+      emoji: "🥢",
+      nameRegex: "そば|蕎麦|[Ss]oba",
+      cuisineRegex: "soba|noodle",
+      theme: "japan",
+    },
+    ramen: {
+      label: "ラーメン",
+      emoji: "🍜",
+      nameRegex: "ラーメン|[Rr]amen",
+      cuisineRegex: "ramen",
+      theme: "china",
+    },
+    pasta: {
+      label: "パスタ",
+      emoji: "🍝",
+      nameRegex: "パスタ|[Pp]asta|イタリアン|[Ii]talian",
+      cuisineRegex: "italian|pasta",
+      theme: "italy",
+    },
+    bakery: {
+      label: "パン屋",
+      emoji: "🥖",
+      nameRegex: "パン屋|ベーカリー|[Bb]akery|[Bb]oulangerie",
+      cuisineRegex: "bakery",
+      shopTag: "bakery",
+      theme: "france",
+    },
+  };
+
+  const THEMES = {
+    tacos: {
+      vars: { rojo:"#C8102E", rojoDeep:"#9A0C22", verde:"#2E7D4F", verdeDeep:"#1F5B39", rosa:"#E6217A", turquesa:"#1C9E9E", amarillo:"#F2B134", paper:"#FBF6EC", dot:"rgba(230,33,122,0.06)" },
+      decoCount: 15,
+    },
+    japan: {
+      vars: { rojo:"#B23A2E", rojoDeep:"#8A2B22", verde:"#3D6B57", verdeDeep:"#2A4B3D", rosa:"#8FA8C8", turquesa:"#274472", amarillo:"#D8C9A3", paper:"#F5F1E6", dot:"rgba(39,68,114,0.05)" },
+      decoCount: 0,
+    },
+    india: {
+      vars: { rojo:"#B5322A", rojoDeep:"#8C2620", verde:"#0F6E6E", verdeDeep:"#0B4F4F", rosa:"#E86A1C", turquesa:"#0F6E6E", amarillo:"#F4A300", paper:"#FFF6E8", dot:"rgba(244,163,0,0.08)" },
+      decoCount: 12,
+    },
+    china: {
+      vars: { rojo:"#C41E24", rojoDeep:"#8F1418", verde:"#2B4C7E", verdeDeep:"#1E3557", rosa:"#C41E24", turquesa:"#2B4C7E", amarillo:"#C9A227", paper:"#FBF9F4", dot:"rgba(196,30,36,0.05)" },
+      decoCount: 0,
+    },
+    italy: {
+      vars: { rojo:"#C1272D", rojoDeep:"#8F1D22", verde:"#3F7D3F", verdeDeep:"#2A5A2A", rosa:"#C1272D", turquesa:"#6B8E4E", amarillo:"#E8C468", paper:"#FBF6EC", dot:"rgba(63,125,63,0.06)" },
+      decoCount: 15,
+    },
+    france: {
+      vars: { rojo:"#C41E3A", rojoDeep:"#8F1729", verde:"#2E4C9E", verdeDeep:"#1F3670", rosa:"#C41E3A", turquesa:"#2E4C9E", amarillo:"#E8C468", paper:"#FBF8F0", dot:"rgba(46,76,158,0.05)" },
+      decoCount: 0,
+    },
+  };
+
+  const decoBandEl = document.getElementById("decoBand");
+  const trimBandEl = document.getElementById("trimBand");
+
+  function applyTheme(themeKey) {
+    const t = THEMES[themeKey];
+    const s = document.body.style;
+    s.setProperty("--rojo", t.vars.rojo);
+    s.setProperty("--rojo-deep", t.vars.rojoDeep);
+    s.setProperty("--verde", t.vars.verde);
+    s.setProperty("--verde-deep", t.vars.verdeDeep);
+    s.setProperty("--rosa", t.vars.rosa);
+    s.setProperty("--turquesa", t.vars.turquesa);
+    s.setProperty("--amarillo", t.vars.amarillo);
+    s.setProperty("--paper", t.vars.paper);
+    document.body.style.backgroundImage =
+      `radial-gradient(circle, ${t.vars.dot} 1.5px, transparent 1.5px)`;
+
+    decoBandEl.className = "deco deco-" + themeKey;
+    decoBandEl.innerHTML = "<span></span>".repeat(t.decoCount);
+    trimBandEl.className = "trim trim-" + themeKey;
+  }
+
+  let currentGenre = "tacos";
+
+  function renderGenrePicker() {
+    genrePickerEl.innerHTML = "";
+    Object.entries(GENRES).forEach(([key, g]) => {
+      const btn = document.createElement("button");
+      btn.className = "genre-chip" + (key === currentGenre ? " active" : "");
+      btn.innerHTML = `<span class="emoji">${g.emoji}</span>${g.label}`;
+      btn.addEventListener("click", () => {
+        currentGenre = key;
+        updateHeaderForGenre();
+        renderGenrePicker();
+      });
+      genrePickerEl.appendChild(btn);
+    });
+  }
+
+  function updateHeaderForGenre() {
+    const g = GENRES[currentGenre];
+    eyebrowEl.textContent = "FOOD SCOUT — 現在地から探す";
+    titleEl.textContent = `${g.emoji} ${g.label}探検隊`;
+    descEl.textContent = `現在地の周りにある、${g.label}専門店・${g.label}がメインのお店だけを探します。`;
+    searchBtn.textContent = `${g.label}を探す`;
+    applyTheme(g.theme);
+  }
+
+  renderGenrePicker();
+  updateHeaderForGenre();
+
+  const map = L.map("map", { zoomControl: true }).setView([35.681, 139.767], 13);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors",
+    maxZoom: 19,
+  }).addTo(map);
+
+  let markers = [];
+  let userMarker = null;
+  let routeLine = null;
+  let lastUserLatLng = null;
+  const clearRouteBtn = document.getElementById("clearRouteBtn");
+
+  async function showRoute(destLat, destLon) {
+    if (!lastUserLatLng) {
+      statusEl.textContent = "先に現在地から検索してください。";
+      return;
+    }
+    statusEl.textContent = "ルートを検索中…";
+    try {
+      const { lat, lng } = lastUserLatLng;
+      const url = `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${lng},${lat};${destLon},${destLat}?overview=full&geometries=geojson`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("route-error");
+      const data = await res.json();
+      if (!data.routes || !data.routes.length) throw new Error("no-route");
+      const route = data.routes[0];
+      const latlngs = route.geometry.coordinates.map((c) => [c[1], c[0]]);
+
+      if (routeLine) map.removeLayer(routeLine);
+      const accent =
+        getComputedStyle(document.body).getPropertyValue("--rojo").trim() ||
+        "#C8102E";
+      routeLine = L.polyline(latlngs, {
+        color: accent,
+        weight: 5,
+        opacity: 0.85,
+      }).addTo(map);
+      map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+
+      const distKm = (route.distance / 1000).toFixed(1);
+      const timeMin = Math.max(1, Math.round(route.duration / 60));
+      statusEl.textContent = `徒歩ルート: ${distKm} km ・ 約${timeMin}分`;
+      clearRouteBtn.classList.add("show");
+    } catch (err) {
+      statusEl.textContent = "ルートを取得できませんでした。少し待ってから試してください。";
+    }
+  }
+
+  function clearRoute() {
+    if (routeLine) {
+      map.removeLayer(routeLine);
+      routeLine = null;
+    }
+    clearRouteBtn.classList.remove("show");
+    statusEl.textContent = "";
+  }
+  clearRouteBtn.addEventListener("click", clearRoute);
+
+  function clearMarkers() {
+    markers.forEach((m) => map.removeLayer(m));
+    markers = [];
+  }
+
+  function haversine(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function buildAddress(tags) {
+    const parts = [];
+    if (tags["addr:province"]) parts.push(tags["addr:province"]);
+    if (tags["addr:city"]) parts.push(tags["addr:city"]);
+    if (tags["addr:suburb"]) parts.push(tags["addr:suburb"]);
+    if (tags["addr:street"]) parts.push(tags["addr:street"]);
+    if (tags["addr:housenumber"]) parts.push(tags["addr:housenumber"]);
+    return parts.join(" ");
+  }
+
+  function overpassQuery(genreKey, lat, lon, radius) {
+    const g = GENRES[genreKey];
+    const clauses = [
+      `node["name"~"${g.nameRegex}",i](around:${radius},${lat},${lon});`,
+      `way["name"~"${g.nameRegex}",i](around:${radius},${lat},${lon});`,
+    ];
+    if (g.cuisineRegex) {
+      clauses.push(
+        `node["cuisine"~"${g.cuisineRegex}",i](around:${radius},${lat},${lon});`,
+        `way["cuisine"~"${g.cuisineRegex}",i](around:${radius},${lat},${lon});`
+      );
+    }
+    if (g.shopTag) {
+      clauses.push(
+        `node["shop"="${g.shopTag}"](around:${radius},${lat},${lon});`,
+        `way["shop"="${g.shopTag}"](around:${radius},${lat},${lon});`
+      );
+    }
+    return `
+[out:json][timeout:25];
+(
+  ${clauses.join("\n  ")}
+);
+out center tags;
+`;
+  }
+
+  async function fetchShops(genreKey, lat, lon, radius) {
+    const q = overpassQuery(genreKey, lat, lon, radius);
+    const res = await fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      body: "data=" + encodeURIComponent(q),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    });
+    if (!res.ok) throw new Error("overpass-error");
+    const data = await res.json();
+    return data.elements || [];
+  }
+
+  function dedupe(elements) {
+    const seen = new Map();
+    elements.forEach((el) => {
+      const lat = el.lat ?? el.center?.lat;
+      const lon = el.lon ?? el.center?.lon;
+      if (lat == null || lon == null) return;
+      const name = el.tags?.name || `名前不明の${GENRES[currentGenre].label}店`;
+      const key = name + "_" + lat.toFixed(4) + "_" + lon.toFixed(4);
+      if (!seen.has(key)) seen.set(key, { ...el, lat, lon, name });
+    });
+    return Array.from(seen.values());
+  }
+
+  function renderResults(shops, userLat, userLon) {
+    resultsEl.innerHTML = "";
+    if (shops.length === 0) {
+      resultsEl.innerHTML =
+        `<div class="empty">この範囲には${GENRES[currentGenre].label}のお店が見つかりませんでした。<br>検索範囲を広げてみてください。</div>`;
+      return;
+    }
+    shops.forEach((shop, i) => {
+      const dist = haversine(userLat, userLon, shop.lat, shop.lon);
+      const addr = buildAddress(shop.tags || {});
+      const tilt = (i % 2 === 0 ? 1 : -1) * (1 + (i % 3));
+      const card = document.createElement("div");
+      card.className = "ticket";
+      card.style.setProperty("--tilt", tilt + "deg");
+      card.innerHTML = `
+        <div class="ticket-name">${shop.name}</div>
+        <div class="ticket-meta">
+          <span>${dist < 1 ? Math.round(dist * 1000) + " m" : dist.toFixed(1) + " km"}</span>
+          <span>${shop.tags?.cuisine ? "#" + shop.tags.cuisine : ""}</span>
+        </div>
+        ${addr ? `<div class="ticket-addr">${addr}</div>` : ""}
+        <div class="ticket-links">
+          <a href="#" class="view-link" data-lat="${shop.lat}" data-lon="${shop.lon}">地図で見る ↑</a>
+          <a href="#" class="route-link" data-lat="${shop.lat}" data-lon="${shop.lon}">🚶 ルート案内</a>
+        </div>
+      `;
+      card.querySelector(".view-link").addEventListener("click", (e) => {
+        e.preventDefault();
+        map.setView([shop.lat, shop.lon], 17, { animate: true });
+        const m = markers.find(
+          (mk) => mk._tacoLat === shop.lat && mk._tacoLon === shop.lon
+        );
+        if (m) m.openPopup();
+      });
+      card.querySelector(".route-link").addEventListener("click", (e) => {
+        e.preventDefault();
+        showRoute(shop.lat, shop.lon);
+      });
+      resultsEl.appendChild(card);
+    });
+  }
+
+  function plotMarkers(shops) {
+    clearMarkers();
+    const markerIcon = L.divIcon({
+      html: GENRES[currentGenre].emoji,
+      className: "",
+      iconSize: [28, 28],
+    });
+    shops.forEach((shop) => {
+      const m = L.marker([shop.lat, shop.lon], { icon: markerIcon })
+        .addTo(map)
+        .bindPopup(`<b>${shop.name}</b>`);
+      m._tacoLat = shop.lat;
+      m._tacoLon = shop.lon;
+      markers.push(m);
+    });
+  }
+
+  async function runSearch() {
+    searchBtn.disabled = true;
+    statusEl.textContent = "現在地を取得中…";
+    resultsEl.innerHTML = "";
+
+    if (!navigator.geolocation) {
+      statusEl.textContent = "";
+      resultsEl.innerHTML =
+        '<div class="error">この端末では位置情報が使えません。</div>';
+      searchBtn.disabled = false;
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        const radius = parseInt(radiusSel.value, 10);
+        const zoomByRadius = { 1000: 15, 3000: 14, 5000: 13, 10000: 12, 30000: 10 };
+
+        lastUserLatLng = { lat, lng: lon };
+        clearRoute();
+
+        map.setView([lat, lon], zoomByRadius[radius] || 14);
+        if (userMarker) map.removeLayer(userMarker);
+        userMarker = L.circleMarker([lat, lon], {
+          radius: 8,
+          color: "#2E7D4F",
+          fillColor: "#2E7D4F",
+          fillOpacity: 0.9,
+        }).addTo(map);
+
+        statusEl.textContent = `${GENRES[currentGenre].label}のお店を探しています…`;
+        try {
+          const raw = await fetchShops(currentGenre, lat, lon, radius);
+          const shops = dedupe(raw).sort(
+            (a, b) =>
+              haversine(lat, lon, a.lat, a.lon) - haversine(lat, lon, b.lat, b.lon)
+          );
+          statusEl.textContent = `${shops.length} 件見つかりました`;
+          plotMarkers(shops);
+          renderResults(shops, lat, lon);
+        } catch (err) {
+          statusEl.textContent = "";
+          resultsEl.innerHTML =
+            '<div class="error">検索でエラーが発生しました。少し待ってからもう一度試してください。</div>';
+        }
+        searchBtn.disabled = false;
+      },
+      () => {
+        statusEl.textContent = "";
+        resultsEl.innerHTML =
+          '<div class="error">位置情報の取得が許可されませんでした。ブラウザの設定で位置情報を許可してください。</div>';
+        searchBtn.disabled = false;
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  searchBtn.addEventListener("click", runSearch);
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("service-worker.js").catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
